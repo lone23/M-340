@@ -1,52 +1,70 @@
 # -*- mode: ruby -*-
-# vi: set ft=ruby :
+# vi: set ft=ruby 
+
+BOX_IMAGE = "ubuntu/jammy64"         
+BOX_CPU_COUNT = 2                     
+BOX_RAM_MB = 2048                    
+
+WEB_SERVER_HOSTNAME = "web.m340"     
+DB_SERVER_HOSTNAME = "db.m340"        
+
+VAGRANT_PROVIDER = "virtualbox"  
+PROXY_ENABLE  = false     
+
 
 SERVICES = {
-  'web.m340' => {
-    ip: '10.10.20.10',
+  WEB_SERVER_HOSTNAME => {
+    private_network_ip: '10.10.20.10',    
   },
-  'db.m340' => {
-    ip: '10.10.20.11',
+  DB_SERVER_HOSTNAME => {
+    private_network_ip: '10.10.20.11',
   },
   'web-host' => {
-    ip: '192.168.56.10',
+    host_only_network_ip: '192.168.56.10', 
   },
   'db-host' => {
-    ip: '192.168.56.11',
+    host_only_network_ip: '192.168.56.11',
   }
 }
 
-
 Vagrant.configure("2") do |config|
 
-  config.vm.define "web.m340" do |web|  
-	web.vm.box = "ubuntu/jammy64"
-	web.vm.hostname = "web.m340"
-	web.vm.synced_folder "website", "/var/www/html"
-	web.vm.provision "shell", path: "scripts/web.sh"
-	web.vm.network "private_network", ip: SERVICES["web.m340"][:ip], virtualbox__intnet: true
-	web.vm.network "private_network", ip: SERVICES["web-host"][:ip], virtualbox__hostonly: true
-	
-	web.vm.provider "virtualbox" do |vb|
-      vb.name = 'web.m340'
-	  vb.cpus = 2 
-	  vb.memory = 2048
+  # Configurazione della macchina web
+  config.vm.define WEB_SERVER_HOSTNAME do |web_vm|  
+    web_vm.vm.box = BOX_IMAGE
+    web_vm.vm.hostname = WEB_SERVER_HOSTNAME
+    web_vm.vm.synced_folder "website", "/var/www/html"
+	if PROXY_ENABLE 
+		web_vm.vm.provision "shell", path: "scripts/proxy.sh"
+	end
+    web_vm.vm.provision "shell", path: "scripts/web.sh"
+    web_vm.vm.network "private_network", ip: SERVICES[WEB_SERVER_HOSTNAME][:private_network_ip], virtualbox__intnet: true
+    web_vm.vm.network "private_network", ip: SERVICES["web-host"][:host_only_network_ip], virtualbox__hostonly: true
+    
+    web_vm.vm.provider VAGRANT_PROVIDER do |vb|
+      vb.name = WEB_SERVER_HOSTNAME
+      vb.cpus = BOX_CPU_COUNT 
+      vb.memory = BOX_RAM_MB
     end
-	
   end
   
-  config.vm.define "db.m340" do |db|
-	db.vm.box = "ubuntu/jammy64"
-	db.vm.hostname = "db.m340"
-	db.vm.provision "shell", path: "scripts/db.sh"
-	db.vm.network "private_network", ip: SERVICES["db.m340"][:ip], virtualbox__intnet: true
-	db.vm.network "private_network", ip: SERVICES["db-host"][:ip], virtualbox__hostonly: true
-	
-	db.vm.provider "virtualbox" do |vb|
-      vb.name = 'db.m340'
-	  vb.cpus = 2 
-	  vb.memory = 2048
+  # Configurazione della macchina database
+  config.vm.define DB_SERVER_HOSTNAME do |db_vm|
+    db_vm.vm.box = BOX_IMAGE
+    db_vm.vm.hostname = DB_SERVER_HOSTNAME
+	if PROXY_ENABLE 
+		web_vm.vm.provision "shell", path: "scripts/proxy.sh"
+	end
+    db_vm.vm.provision "shell", path: "scripts/db.sh"
+
+    db_vm.vm.network "private_network", ip: SERVICES[DB_SERVER_HOSTNAME][:private_network_ip], virtualbox__intnet: true
+    db_vm.vm.network "private_network", ip: SERVICES["db-host"][:host_only_network_ip], virtualbox__hostonly: true
+    
+    db_vm.vm.provider VAGRANT_PROVIDER do |vb|
+      vb.name = DB_SERVER_HOSTNAME
+      vb.cpus = BOX_CPU_COUNT 
+      vb.memory = BOX_RAM_MB
     end
   end
-end
 
+end
